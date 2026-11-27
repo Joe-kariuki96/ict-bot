@@ -36,6 +36,7 @@ def run_health_check():
 # --------------------------------------------
 
 def scan():
+    # ... (your existing scan function code remains the same) ...
     for sym in Cfg.SYMBOLS:
         sym = sym.strip()
         try:
@@ -73,12 +74,16 @@ def scan():
             traceback.print_exc()
 
 if __name__ == "__main__":
-    # Start the web server in a background thread
+    # 1. Start the web server in a background thread
     threading.Thread(target=run_health_check, daemon=True).start()
     
-    # Start the bot
+    # 2. Send the startup message
     send("🤖 ICT bot online.")
-    scan()
+    
+    # 3. Start the scanning loop in ANOTHER background thread
+    threading.Thread(target=scan, daemon=True).start()
+
+    # 4. Keep the main thread alive with the scheduler
     sched = BlockingScheduler(timezone="UTC")
     sched.add_job(scan, "interval", minutes=5)
     sched.start()
