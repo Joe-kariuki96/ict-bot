@@ -1,6 +1,8 @@
 import os
 import sqlite3
 import traceback
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from datetime import datetime
 from apscheduler.schedulers.blocking import BlockingScheduler
 
@@ -19,6 +21,19 @@ conn.commit()
 
 _last_signal = {}
 
+# --- Tiny web server to keep Render awake ---
+class HealthCheckHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header('Content-type', 'text/plain')
+        self.end_headers()
+        self.wfile.write(b"ICT Bot is alive and scanning!")
+
+def run_health_check():
+    port = int(os.environ.get("PORT", 10000))
+    server = HTTPServer(('0.0.0.0', port), HealthCheckHandler)
+    server.serve_forever()
+# --------------------------------------------
 
 def scan():
     for sym in Cfg.SYMBOLS:
@@ -57,8 +72,11 @@ def scan():
         except Exception:
             traceback.print_exc()
 
-
 if __name__ == "__main__":
+    # Start the web server in a background thread
+    threading.Thread(target=run_health_check, daemon=True).start()
+    
+    # Start the bot
     send("🤖 ICT bot online.")
     scan()
     sched = BlockingScheduler(timezone="UTC")
