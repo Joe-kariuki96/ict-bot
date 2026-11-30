@@ -24,8 +24,7 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
 
 def _yf(ticker: str, interval: str, period: str) -> pd.DataFrame:
     try:
-        # Pause for 2 seconds before making the request to avoid rate limits
-        time.sleep(2)
+        time.sleep(1.5)
         return yf.download(ticker, interval=interval, period=period,
                            progress=False, auto_adjust=False)
     except Exception:
@@ -36,8 +35,7 @@ def _fetch_one(symbol: str, interval: str, period: str) -> pd.DataFrame:
     meta = instruments.get(symbol)
     df = _yf(meta["yf_ticker"], interval, period)
     if df.empty and meta.get("fallback"):
-        # Pause again if we have to try the fallback ticker
-        time.sleep(2)
+        time.sleep(1.5)
         df = _yf(meta["fallback"], interval, period)
     return _clean(df)
 
@@ -62,11 +60,10 @@ def fetch(symbol: str, interval=None, period=None) -> pd.DataFrame:
 
 def fetch_mtf(symbol: str) -> dict:
     wk = get_cached(f"{symbol}:1wk", 3600, lambda: _fetch_one(symbol, "1wk", "10y"))
-    d  = get_cached(f"{symbol}:1d",  3600, lambda: _fetch_one(symbol, "1d",  "2y"))
     h1 = get_cached(f"{symbol}:1h",  60,   lambda: _fetch_one(symbol, "1h",  "730d"))
     h4 = _resample_4h(h1)
 
     if len(h1) < 2000:
-        print(f"[warn] {symbol}: only {len(h1)} 1H bars. Yahoo may be truncated — retry later.")
+        print(f"[warn] {symbol}: only {len(h1)} 1H bars. Yahoo might be rate-limiting.")
 
-    return {"W": wk, "D": d, "H4": h4, "H1": h1}
+    return {"W": wk, "H4": h4, "H1": h1}
