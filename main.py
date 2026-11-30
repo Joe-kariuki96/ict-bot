@@ -21,7 +21,6 @@ conn.commit()
 
 _last_signal = {}
 
-# --- Tiny web server to keep Render awake ---
 class HealthCheckHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
@@ -33,10 +32,8 @@ def run_health_check():
     port = int(os.environ.get("PORT", 10000))
     server = HTTPServer(('0.0.0.0', port), HealthCheckHandler)
     server.serve_forever()
-# --------------------------------------------
 
 def scan():
-    # ... (your existing scan function code remains the same) ...
     for sym in Cfg.SYMBOLS:
         sym = sym.strip()
         try:
@@ -52,8 +49,7 @@ def scan():
             a = _align(mtf)
 
             print(f"[{datetime.utcnow():%H:%M}] {sym}: "
-                  f"W={a['weekly_bias']} D={a['daily_bias']} H4={a['h4_bias']} "
-                  f"PD={a['pd_zone']}({a['pd_position']}) "
+                  f"W={a['weekly_bias']} H4={a['h4_bias']} "
                   f"L={'Y' if a['long_allowed'] else 'n'} "
                   f"S={'Y' if a['short_allowed'] else 'n'} "
                   f"pL={p_long:.2f} pS={p_short:.2f} "
@@ -74,16 +70,10 @@ def scan():
             traceback.print_exc()
 
 if __name__ == "__main__":
-    # 1. Start the web server in a background thread
     threading.Thread(target=run_health_check, daemon=True).start()
-    
-    # 2. Send the startup message
-    send("🤖 ICT bot online.")
-    
-    # 3. Start the scanning loop in ANOTHER background thread
+    send("🤖 ICT bot online (1H Trend Following).")
     threading.Thread(target=scan, daemon=True).start()
-
-    # 4. Keep the main thread alive with the scheduler
+    
     sched = BlockingScheduler(timezone="UTC")
     sched.add_job(scan, "interval", minutes=5)
     sched.start()
